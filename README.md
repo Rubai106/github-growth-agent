@@ -11,7 +11,7 @@
 
 </div>
 
-> **Status:** frontend live at [github-growth-agent.vercel.app](https://github-growth-agent.vercel.app). The production API was crashing (serverless function missing its dependencies); that is fixed in this repo and takes effect on the next Vercel redeploy.
+> **Live:** [github-growth-agent.vercel.app](https://github-growth-agent.vercel.app) — frontend and API verified working (repo + profile analysis smoke-tested in production).
 
 ## Features
 
