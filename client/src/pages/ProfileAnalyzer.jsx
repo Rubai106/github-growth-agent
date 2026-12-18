@@ -210,7 +210,7 @@ export default function ProfileAnalyzer() {
                 </div>
                 <div className="col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-3 animate-fadeUp">
                   <StatBlock label="Public Repos" value={data.profile.publicRepos} />
-                  <StatBlock label="Total Stars" value={data.stats.totalStars.toLocaleString()} />
+                  <StatBlock label={data.stats.reposSampled ? `Stars (top ${data.stats.reposAnalyzed} repos)` : "Total Stars"} value={data.stats.totalStars.toLocaleString()} />
                   <StatBlock label="Followers" value={data.profile.followers.toLocaleString()} />
                   <StatBlock label="Following" value={data.profile.following.toLocaleString()} />
                   <StatBlock label="Total Forks" value={data.stats.totalForks.toLocaleString()} />

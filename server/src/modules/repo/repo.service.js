@@ -1,4 +1,5 @@
 const githubClient = require('../../config/github');
+const { httpError, upstreamError } = require('../../middlewares/httpError');
 
 // ─────────────────────────────────────────────
 //  URL Parser
@@ -14,7 +15,7 @@ function parseRepoUrl(input) {
   const shortMatch = cleaned.match(/^([a-zA-Z0-9_.-]+)\/([a-zA-Z0-9_.-]+)$/);
   if (shortMatch) return { owner: shortMatch[1], repo: shortMatch[2] };
 
-  throw new Error('Invalid GitHub repo format. Use https://github.com/owner/repo or owner/repo');
+  throw httpError(400, 'Invalid GitHub repo format. Use https://github.com/owner/repo or owner/repo');
 }
 
 // ─────────────────────────────────────────────
@@ -34,7 +35,7 @@ function calculateScore(repoData) {
   };
 
   // ── Documentation (30 pts) ──
-  if (repoData.hasReadme) scores.documentation += 15;
+  if (repoData.hasReadme) scores.documentation += repoData.readmeSize >= 2000 ? 15 : repoData.readmeSize >= 500 ? 12 : 8;
   if (repoData.description && repoData.description.trim().length > 10) scores.documentation += 10;
   if (repoData.homepage) scores.documentation += 5;
 
@@ -45,7 +46,7 @@ function calculateScore(repoData) {
 
   // ── Activity (25 pts) ──
   const daysSinceUpdate =
-    (Date.now() - new Date(repoData.updated_at).getTime()) / (1000 * 60 * 60 * 24);
+    (Date.now() - new Date(repoData.pushed_at || repoData.updated_at).getTime()) / (1000 * 60 * 60 * 24);
 
   if (daysSinceUpdate < 30) scores.activity += 20;
   else if (daysSinceUpdate < 90) scores.activity += 15;
@@ -86,7 +87,7 @@ function calculateScore(repoData) {
 function generateSuggestions(repoData) {
   const suggestions = [];
   const daysSinceUpdate =
-    (Date.now() - new Date(repoData.updated_at).getTime()) / (1000 * 60 * 60 * 24);
+    (Date.now() - new Date(repoData.pushed_at || repoData.updated_at).getTime()) / (1000 * 60 * 60 * 24);
 
   // Critical issues
   if (!repoData.hasReadme) {
@@ -181,16 +182,12 @@ async function analyzeRepo(repoUrl) {
 
   // Handle repo fetch errors
   if (repoResult.status === 'rejected') {
-    const axiosErr = repoResult.reason;
-    const status = axiosErr.response?.status;
-    if (status === 404) throw new Error(`Repository "${owner}/${repo}" not found. Make sure it is public and the URL is correct.`);
-    if (status === 403) throw new Error('GitHub API rate limit reached. Add a GITHUB_TOKEN in the server .env file to increase the limit to 5000/hour.');
-    if (status === 401) throw new Error('Invalid GitHub token. Check your GITHUB_TOKEN in the .env file.');
-    throw new Error('Failed to fetch repository. Please check the URL and try again.');
+    throw upstreamError(repoResult.reason, `Repository "${owner}/${repo}" not found. Make sure it is public and the URL is correct.`);
   }
 
   const repoData = repoResult.value.data;
   repoData.hasReadme = readmeResult.status === 'fulfilled';
+  repoData.readmeSize = readmeResult.status === 'fulfilled' ? (readmeResult.value.data.size || 0) : 0;
 
   const { scores, total, grade } = calculateScore(repoData);
   const suggestions = generateSuggestions(repoData);
@@ -210,6 +207,7 @@ async function analyzeRepo(repoUrl) {
       topics: repoData.topics || [],
       license: repoData.license?.spdx_id || repoData.license?.name || null,
       hasReadme: repoData.hasReadme,
+      readmeSize: repoData.readmeSize,
       hasWiki: repoData.has_wiki,
       archived: repoData.archived,
       fork: repoData.fork,
@@ -229,4 +227,4 @@ async function analyzeRepo(repoUrl) {
   };
 }
 
-module.exports = { analyzeRepo };
+module.exports = { analyzeRepo, parseRepoUrl, calculateScore, generateSuggestions };

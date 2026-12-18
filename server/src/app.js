@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 
 const errorHandler = require('./middlewares/errorHandler');
+const rateLimit = require('./middlewares/rateLimit');
 const repoRoutes = require('./modules/repo/repo.routes');
 const readmeRoutes = require('./modules/readme/readme.routes');
 const profileRoutes = require('./modules/profile/profile.routes');
@@ -9,13 +10,18 @@ const profileRoutes = require('./modules/profile/profile.routes');
 const app = express();
 
 // Middlewares
+const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(',').map((o) => o.trim()).filter(Boolean);
 app.use(cors({
-  origin: process.env.NODE_ENV === 'production'
-    ? (process.env.ALLOWED_ORIGINS?.split(',') || '*')
-    : ['http://localhost:5173', 'http://127.0.0.1:5173'],
-  credentials: true
+  // Same-origin (Vercel) needs no CORS. Cross-origin only for explicit
+  // allowlist / local dev; never '*' with credentials.
+  origin: allowedOrigins?.length
+    ? allowedOrigins
+    : process.env.NODE_ENV === 'production'
+      ? false
+      : ['http://localhost:5173', 'http://127.0.0.1:5173'],
 }));
-app.use(express.json());
+app.use(express.json({ limit: '64kb' }));
+app.use('/api', rateLimit({ windowMs: 60000, max: 60 }));
 
 // API Routes
 app.use('/api/repo', repoRoutes);

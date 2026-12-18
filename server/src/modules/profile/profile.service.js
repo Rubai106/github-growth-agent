@@ -1,4 +1,5 @@
 const githubClient = require('../../config/github');
+const { httpError, upstreamError } = require('../../middlewares/httpError');
 
 // ─────────────────────────────────────────────
 //  Profile Score Calculator (0–100)
@@ -165,21 +166,21 @@ function generateProfileSuggestions(user, repos) {
 //  Main Service Function
 // ─────────────────────────────────────────────
 async function analyzeProfile(username) {
+  if (!/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(username)) {
+    throw httpError(400, 'Invalid GitHub username.');
+  }
   const [userResult, reposResult] = await Promise.allSettled([
     githubClient.get(`/users/${username}`),
-    githubClient.get(`/users/${username}/repos?sort=stars&direction=desc&per_page=30`),
+    // GitHub has no sort=stars; fetch 100 most recently pushed, sort locally.
+    githubClient.get(`/users/${username}/repos?sort=pushed&direction=desc&per_page=100&type=owner`),
   ]);
-
   if (userResult.status === 'rejected') {
-    const axiosErr = userResult.reason;
-    const status = axiosErr.response?.status;
-    if (status === 404) throw new Error(`GitHub user "${username}" not found. Check the username spelling.`);
-    if (status === 403) throw new Error('GitHub API rate limit reached. Add a GITHUB_TOKEN in the server .env file.');
-    throw new Error('Failed to fetch user data. Please try again.');
+    throw upstreamError(userResult.reason, `GitHub user "${username}" not found. Check the username spelling.`);
   }
-
   const user = userResult.value.data;
-  const repos = reposResult.status === 'fulfilled' ? reposResult.value.data : [];
+  const repos = (reposResult.status === 'fulfilled' ? reposResult.value.data : [])
+    .slice()
+    .sort((a, b) => b.stargazers_count - a.stargazers_count);
 
   const totalStars = repos.reduce((s, r) => s + r.stargazers_count, 0);
   const totalForks = repos.reduce((s, r) => s + r.forks_count, 0);
@@ -223,6 +224,8 @@ async function analyzeProfile(username) {
       accountAgeYears: Math.floor(accountAgeYears * 10) / 10,
     },
     stats: {
+      reposAnalyzed: repos.length,
+      reposSampled: user.public_repos > repos.length,
       totalStars,
       totalForks,
       languages,
@@ -233,4 +236,4 @@ async function analyzeProfile(username) {
   };
 }
 
-module.exports = { analyzeProfile };
+module.exports = { analyzeProfile, calculateProfileScore, generateProfileSuggestions };

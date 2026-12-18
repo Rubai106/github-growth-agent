@@ -13,7 +13,7 @@ api.interceptors.response.use(
     const message =
       err.response?.data?.message ||
       (err.code === 'ECONNABORTED' ? 'Request timed out. GitHub may be slow — try again.' : null) ||
-      (err.code === 'ERR_NETWORK' ? 'Cannot connect to server. Make sure the backend is running on port 5000.' : null) ||
+      (err.code === 'ERR_NETWORK' ? 'Cannot connect to the API. Please try again in a moment.' : null) ||
       err.message ||
       'Something went wrong';
     return Promise.reject(new Error(message));
@@ -27,7 +27,7 @@ export const generateReadme = (formData) =>
   api.post('/readme/generate', formData);
 
 export const analyzeProfile = (username) =>
-  api.get(`/profile/${username}`);
+  api.get(`/profile/${encodeURIComponent(username)}`);
 
 export const checkHealth = () =>
   api.get('/health');

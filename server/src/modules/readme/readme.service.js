@@ -3,6 +3,21 @@
  * No AI required — creates a professional README from user-provided form data.
  */
 function generateReadme(data) {
+  // Cap/sanitize user input: strings bounded, lists bounded, URLs http(s) only.
+  const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+  const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, 30).map((x) => x.slice(0, 200)) : []);
+  const url = (v) => (/^https?:\/\//i.test(str(v, 500)) ? str(v, 500) : '');
+  data = {
+    ...data,
+    projectName: str(data.projectName, 100) || 'My Project',
+    tagline: str(data.tagline, 200), description: str(data.description, 2000),
+    features: list(data.features), techStack: list(data.techStack),
+    installation: str(data.installation, 2000), usage: str(data.usage, 2000),
+    author: str(data.author, 100), githubUsername: str(data.githubUsername, 39).replace(/[^a-zA-Z0-9-]/g, ''),
+    license: str(data.license, 40).replace(/[^a-zA-Z0-9 .+-]/g, '') || 'MIT',
+    demo: url(data.demo), portfolio: url(data.portfolio),
+    twitterUsername: str(data.twitterUsername, 30).replace(/[^a-zA-Z0-9_]/g, ''),
+  };
   const {
     projectName = 'My Project',
     tagline = '',

@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { toPng } from 'html-to-image';
 
 function ScoreBar({ label, value, max, color }) {
   const pct = Math.round((value / max) * 100);
@@ -57,12 +58,6 @@ export default function ReportCard({ data, type = 'repo' }) {
     if (!el) return;
 
     try {
-      // Inline styles needed because download strips external CSS
-      const { toPng } = await import('https://esm.run/html-to-image@1.11.11').catch(() => null);
-      if (!toPng) {
-        alert('Download requires an internet connection to load the image library. Try again when online.');
-        return;
-      }
       const dataUrl = await toPng(el, { pixelRatio: 2, backgroundColor: '#0f1117' });
       const a = document.createElement('a');
       a.href = dataUrl;
